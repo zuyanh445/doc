@@ -12,5 +12,5 @@ FLO_ChainAnchor:
     Despawn: CHUNK
     KnockbackResistance: 1
   Skills:
-  - effect:particles{particle=chain;amount=12;hSpread=0.35;vSpread=0.6} @self ~onSpawn
+  - effect:particles{particle=crit;amount=12;hSpread=0.35;vSpread=0.6} @self ~onSpawn
   - signal{s=ANCHOR_BROKEN} @Parent ~onDeath
