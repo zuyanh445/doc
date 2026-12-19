@@ -1,0 +1,109 @@
+# Mordane first implementation slice.
+# No reward table is defined here. EtherealDrops remains the reward owner.
+
+FLO_H_Init:
+  Skills:
+  - setvariable{var=caster.flo_phase;type=INTEGER;value=1}
+  - setvariable{var=caster.flo_busy;type=STRING;value="no"}
+  - setvariable{var=caster.flo_verdict;type=STRING;value="IDLE"}
+  - setvariable{var=caster.flo_anchors;type=INTEGER;value=0}
+  - setvariable{var=caster.flo_count;type=INTEGER;value=0}
+  - setvariable{var=caster.flo_final_used;type=STRING;value="no"}
+  - message{m="&4Mordane: &7Tòa án đã mở phiên xử."} @PlayersInRadius{r=40}
+
+FLO_H_PhaseCheck:
+  Skills:
+  - skill{s=FLO_H_ToPhase2} @self
+  - skill{s=FLO_H_ToPhase3} @self
+
+FLO_H_ToPhase2:
+  Conditions:
+  - healthpercent{p=<65%} true
+  - variableEquals{var=caster.flo_phase;value=1} true
+  Skills:
+  - setvariable{var=caster.flo_phase;type=INTEGER;value=2}
+  - message{m="&cMordane: &7Các ngươi đã làm ta mất kiên nhẫn."} @PlayersInRadius{r=40}
+  - effect:particles{particle=flame;amount=45;hSpread=2;vSpread=1} @self
+
+FLO_H_ToPhase3:
+  Conditions:
+  - healthpercent{p=<30%} true
+  - variableEquals{var=caster.flo_phase;value=2} true
+  Skills:
+  - setvariable{var=caster.flo_phase;type=INTEGER;value=3}
+  - message{m="&4Mordane: &cTất cả sẽ nhận phán quyết cuối cùng."} @PlayersInRadius{r=40}
+  - effect:particles{particle=flame;amount=70;hSpread=3;vSpread=1.5} @self
+
+FLO_H_Swing:
+  Cooldown: 6
+  Conditions:
+  - variableEquals{var=caster.flo_busy;value="no"} true
+  Skills:
+  - setvariable{var=caster.flo_busy;type=STRING;value="yes"}
+  - message{m="&cMordane giơ cao lưỡi đao!"} @PlayersInRadius{r=12}
+  - effect:particles{particle=reddust;amount=45;hSpread=2.5;vSpread=0.15} @self
+  - sound{s=entity.iron_golem.attack;volume=1.2;pitch=0.7} @self
+  - delay 20
+  - damage{amount=12} @PlayersInRadius{r=4}
+  - setvariable{var=caster.flo_busy;type=STRING;value="no"}
+
+FLO_H_StartVerdict:
+  Cooldown: 30
+  Conditions:
+  - variableEquals{var=caster.flo_verdict;value="IDLE"} true
+  - variableEquals{var=caster.flo_phase;value=1} true
+  Skills:
+  - setvariable{var=caster.flo_verdict;type=STRING;value="ACTIVE"}
+  - setvariable{var=caster.flo_anchors;type=INTEGER;value=3}
+  - setvariable{var=caster.flo_count;type=INTEGER;value=1}
+  - message{m="&4Mordane: &cBẢN ÁN! Phá 3 Xích Neo trước khi chuông điểm."} @PlayersInRadius{r=40}
+  - setvariable{var=target.flo_hl_condemned;type=STRING;value="yes";duration=320} @NearestPlayer{r=40}
+  - summon{type=FLO_ChainAnchor;amount=3;radius=5} @self
+  - delay 200
+  - skill{s=FLO_H_VerdictTimeout} @self
+
+FLO_H_AnchorBroken:
+  Conditions:
+  - variableEquals{var=caster.flo_verdict;value="ACTIVE"} true
+  Skills:
+  - variablesubtract{var=caster.flo_anchors;amount=1}
+  - skill{s=FLO_H_CheckAnchors} @self
+
+FLO_H_CheckAnchors:
+  Conditions:
+  - variableEquals{var=caster.flo_verdict;value="ACTIVE"} true
+  - variableEquals{var=caster.flo_anchors;value=0} true
+  Skills:
+  - setvariable{var=caster.flo_verdict;type=STRING;value="BROKEN"}
+  - message{m="&aBản án bị phá vỡ! Mordane chùn bước."} @PlayersInRadius{r=40}
+  - effect:particles{particle=cloud;amount=35;hSpread=1.5;vSpread=1} @self
+  - delay 160
+  - skill{s=FLO_H_VerdictReset} @self
+
+FLO_H_VerdictTimeout:
+  Conditions:
+  - variableEquals{var=caster.flo_verdict;value="ACTIVE"} true
+  Skills:
+  - setvariable{var=caster.flo_verdict;type=STRING;value="EXECUTED"}
+  - message{m="&4BẢN ÁN ĐÃ THI HÀNH!"} @PlayersInRadius{r=40}
+  - skill{s=FLO_H_ExecuteMarked} @PlayersInRadius{r=40}
+  - delay 30
+  - skill{s=FLO_H_VerdictReset} @self
+
+FLO_H_ExecuteMarked:
+  TargetConditions:
+  - variableEquals{var=target.flo_hl_condemned;value="yes"} true
+  Skills:
+  - percentdamage{percent=0.7}
+
+FLO_H_VerdictReset:
+  Skills:
+  - setvariable{var=caster.flo_verdict;type=STRING;value="IDLE"}
+  - setvariable{var=caster.flo_anchors;type=INTEGER;value=0}
+  - setvariable{var=caster.flo_count;type=INTEGER;value=0}
+
+FLO_H_DeathCleanup:
+  Skills:
+  - setvariable{var=caster.flo_verdict;type=STRING;value="ABORT"}
+  - remove @Children
+  - message{m="&7Phiên xử đã kết thúc."} @PlayersInRadius{r=40}
