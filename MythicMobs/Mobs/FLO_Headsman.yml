@@ -1,0 +1,29 @@
+# Mordane the Headsman
+# First implementation slice. Test on the target server before production use.
+# WITHER_SKELETON is the conservative fallback from the design document.
+
+FLO_Headsman:
+  Type: WITHER_SKELETON
+  Display: '&4Mordane the Headsman'
+  Health: 1800
+  Damage: 12
+  Armor: 6
+  BossBar:
+    Enabled: true
+    Title: '&4Mordane the Headsman'
+    Range: 40
+    Color: RED
+    Style: SEGMENTED_10
+  Options:
+    PreventOtherDrops: true
+    Despawn: CHUNK
+    MovementSpeed: 0.26
+    KnockbackResistance: 1
+    Silent: false
+  Skills:
+  - skill{s=FLO_H_Init} @self ~onSpawn
+  - skill{s=FLO_H_PhaseCheck} @self ~onTimer:20
+  - skill{s=FLO_H_Swing} @self ~onTimer:100
+  - skill{s=FLO_H_StartVerdict} @self ~onTimer:200
+  - skill{s=FLO_H_AnchorBroken} @trigger ~onSignal:ANCHOR_BROKEN
+  - skill{s=FLO_H_DeathCleanup} @self ~onDeath
