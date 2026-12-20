@@ -1,0 +1,20 @@
+# ====================================================================
+# FLOTEST S0.1 - test mob (ISOLATED TEST CONFIG, NOT PRODUCTION)
+# Install to: plugins/MythicMobs/Mobs/FLOTEST_S01_Mobs.yml
+# Status: NOT TESTED on a server.
+# A harmless cow: no AI, silent, no drops. Right-click runs the checks.
+# Spawn two of them to test caster-scope isolation (check C4).
+# ====================================================================
+
+FLOTEST_S01_Cow:
+  Type: COW
+  Display: '&e[S0.1] Variable Test Cow'
+  Health: 20
+  Options:
+    NoAI: true
+    Silent: true
+    AlwaysShowName: true
+    PreventOtherDrops: true
+  Skills:
+  - skill{s=FLOTEST_S01_Init} @Self ~onSpawn
+  - skill{s=FLOTEST_S01_Run} @Trigger ~onInteract

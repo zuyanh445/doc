@@ -1,0 +1,248 @@
+# ====================================================================
+# FLOTEST S0.1 - Variable validation (ISOLATED TEST CONFIG, NOT PRODUCTION)
+# Install to: plugins/MythicMobs/Skills/FLOTEST_S01_Skills.yml
+# Status: NOT TESTED on a server. Every behaviour below is an expectation,
+# not a result. See TEST_PROCEDURE.md and EVIDENCE_REPORT.md.
+# Pair convention: each check has _Y (condition holds) and _N (condition does
+# NOT hold, via condition action 'false'). Exactly one of the two must print.
+# No placeholders and no math are used inside any check message, so the PASS/FAIL
+# channel does not depend on placeholder support in the Free version.
+# ====================================================================
+
+FLOTEST_S01_Init:
+  Skills:
+  - setvariable{var=caster.s01_int;type=INTEGER;value=0} @Self
+  - setvariable{var=caster.s01_str;type=STRING;value="no"} @Self
+  - setvariable{var=caster.s01_clicks;type=INTEGER;value=0} @Self
+  - message{m="[S0.1][INIT] spawned and variables initialised"} @PIR{r=30}
+
+# Triggered by right-click (~onInteract). Target = the clicking player.
+# Wait at least 9 seconds between clicks on the same cow (see TEST_PROCEDURE.md, C3).
+FLOTEST_S01_Run:
+  Skills:
+  - message{m="[S0.1] ---------- click ----------"} @PIR{r=30}
+  # K0 control: proves skill{} + message{} work at all (no condition involved)
+  - skill{s=FLOTEST_S01_K0} @Self
+  # P1/P2 informational placeholder read-back (NEEDS VALIDATION, may print raw text)
+  - message{m="[S0.1][P1] int=<caster.var.s01_int> str=<caster.var.s01_str> clicks=<caster.var.s01_clicks>"} @PIR{r=30}
+  - message{m="[S0.1][P2] never-set default new=<caster.var.s01_never{default=MISSING}> legacy=<caster.var.s01_never|MISSING>"} @PIR{r=30}
+  # C2: skill-scope variable must NOT survive from the previous click (expected FALSE)
+  - skill{s=FLOTEST_S01_C2_Y} @Self
+  - skill{s=FLOTEST_S01_C2_N} @Self
+  # C1: set skill-scope variable, then read it in a child skill of the same tree (expected TRUE)
+  - setvariable{var=skill.s01_sk;type=STRING;value="a"} @Self
+  - skill{s=FLOTEST_S01_C1_Y} @Self
+  - skill{s=FLOTEST_S01_C1_N} @Self
+  # C4: per-mob caster isolation (see procedure for which click expects TRUE)
+  - variableadd{var=caster.s01_clicks;amount=1} @Self
+  - skill{s=FLOTEST_S01_C4_Y} @Self
+  - skill{s=FLOTEST_S01_C4_N} @Self
+  # A group: initial state, read-only
+  - skill{s=FLOTEST_S01_A1_Y} @Self
+  - skill{s=FLOTEST_S01_A1_N} @Self
+  - skill{s=FLOTEST_S01_A2_Y} @Self
+  - skill{s=FLOTEST_S01_A2_N} @Self
+  - skill{s=FLOTEST_S01_A3_Y} @Self
+  - skill{s=FLOTEST_S01_A3_N} @Self
+  - skill{s=FLOTEST_S01_A5_Y} @Self
+  - skill{s=FLOTEST_S01_A5_N} @Self
+  - skill{s=FLOTEST_S01_A7_Y} @Self
+  - skill{s=FLOTEST_S01_A7_N} @Self
+  # B1: add then check in the SAME tick (execution-order test, expected TRUE)
+  - variableadd{var=caster.s01_int;amount=1} @Self
+  - skill{s=FLOTEST_S01_B1_Y} @Self
+  - skill{s=FLOTEST_S01_B1_N} @Self
+  # B2: subtract then check in the same tick (expected TRUE, back to 0)
+  - variablesubtract{var=caster.s01_int;amount=1} @Self
+  - skill{s=FLOTEST_S01_B2_Y} @Self
+  - skill{s=FLOTEST_S01_B2_N} @Self
+  # B4: set, unset, then check (expected FALSE after unset)
+  - setvariable{var=caster.s01_tmp;type=INTEGER;value=9} @Self
+  - variableunset{var=caster.s01_tmp} @Self
+  - skill{s=FLOTEST_S01_B4_Y} @Self
+  - skill{s=FLOTEST_S01_B4_N} @Self
+  # C3A: target-scope variable with duration=100 ticks, checked immediately (expected TRUE)
+  - setvariable{var=target.s01_mark;type=STRING;value="yes";duration=100} @Trigger
+  - skill{s=FLOTEST_S01_C3A_Y} @Trigger
+  - skill{s=FLOTEST_S01_C3A_N} @Trigger
+  # B3: value must still be there after 20 ticks (same-mob persistence across ticks)
+  - delay 20
+  - skill{s=FLOTEST_S01_B3_Y} @Self
+  - skill{s=FLOTEST_S01_B3_N} @Self
+  # C3B: 120 ticks later the target-scope variable must have expired (expected FALSE)
+  - delay 120
+  - skill{s=FLOTEST_S01_C3B_Y} @Trigger
+  - skill{s=FLOTEST_S01_C3B_N} @Trigger
+  - message{m="[S0.1] ---------- run finished ----------"} @PIR{r=30}
+
+FLOTEST_S01_K0:
+  Skills:
+  - message{m="[S0.1][K0] control line (no condition) printed"} @PIR{r=30}
+
+FLOTEST_S01_A1_Y:
+  Conditions:
+  - varEquals{var=caster.s01_int;value=0}
+  Skills:
+  - message{m="[S0.1][A1] condition TRUE"} @PIR{r=30}
+
+FLOTEST_S01_A1_N:
+  Conditions:
+  - varEquals{var=caster.s01_int;value=0} false
+  Skills:
+  - message{m="[S0.1][A1] condition FALSE"} @PIR{r=30}
+
+FLOTEST_S01_A2_Y:
+  Conditions:
+  - varEquals{var=caster.s01_int;value=1}
+  Skills:
+  - message{m="[S0.1][A2] condition TRUE"} @PIR{r=30}
+
+FLOTEST_S01_A2_N:
+  Conditions:
+  - varEquals{var=caster.s01_int;value=1} false
+  Skills:
+  - message{m="[S0.1][A2] condition FALSE"} @PIR{r=30}
+
+FLOTEST_S01_A3_Y:
+  Conditions:
+  - varEquals{var=caster.s01_str;value="no"}
+  Skills:
+  - message{m="[S0.1][A3] condition TRUE"} @PIR{r=30}
+
+FLOTEST_S01_A3_N:
+  Conditions:
+  - varEquals{var=caster.s01_str;value="no"} false
+  Skills:
+  - message{m="[S0.1][A3] condition FALSE"} @PIR{r=30}
+
+FLOTEST_S01_A5_Y:
+  Conditions:
+  - varEquals{var=caster.s01_str;value="NO"}
+  Skills:
+  - message{m="[S0.1][A5] condition TRUE"} @PIR{r=30}
+
+FLOTEST_S01_A5_N:
+  Conditions:
+  - varEquals{var=caster.s01_str;value="NO"} false
+  Skills:
+  - message{m="[S0.1][A5] condition FALSE"} @PIR{r=30}
+
+FLOTEST_S01_A7_Y:
+  Conditions:
+  - varEquals{var=caster.s01_never;value=0}
+  Skills:
+  - message{m="[S0.1][A7] condition TRUE"} @PIR{r=30}
+
+FLOTEST_S01_A7_N:
+  Conditions:
+  - varEquals{var=caster.s01_never;value=0} false
+  Skills:
+  - message{m="[S0.1][A7] condition FALSE"} @PIR{r=30}
+
+FLOTEST_S01_B1_Y:
+  Conditions:
+  - varEquals{var=caster.s01_int;value=1}
+  Skills:
+  - message{m="[S0.1][B1] condition TRUE"} @PIR{r=30}
+
+FLOTEST_S01_B1_N:
+  Conditions:
+  - varEquals{var=caster.s01_int;value=1} false
+  Skills:
+  - message{m="[S0.1][B1] condition FALSE"} @PIR{r=30}
+
+FLOTEST_S01_B2_Y:
+  Conditions:
+  - varEquals{var=caster.s01_int;value=0}
+  Skills:
+  - message{m="[S0.1][B2] condition TRUE"} @PIR{r=30}
+
+FLOTEST_S01_B2_N:
+  Conditions:
+  - varEquals{var=caster.s01_int;value=0} false
+  Skills:
+  - message{m="[S0.1][B2] condition FALSE"} @PIR{r=30}
+
+FLOTEST_S01_B3_Y:
+  Conditions:
+  - varEquals{var=caster.s01_int;value=0}
+  Skills:
+  - message{m="[S0.1][B3] condition TRUE"} @PIR{r=30}
+
+FLOTEST_S01_B3_N:
+  Conditions:
+  - varEquals{var=caster.s01_int;value=0} false
+  Skills:
+  - message{m="[S0.1][B3] condition FALSE"} @PIR{r=30}
+
+FLOTEST_S01_B4_Y:
+  Conditions:
+  - varEquals{var=caster.s01_tmp;value=9}
+  Skills:
+  - message{m="[S0.1][B4] condition TRUE"} @PIR{r=30}
+
+FLOTEST_S01_B4_N:
+  Conditions:
+  - varEquals{var=caster.s01_tmp;value=9} false
+  Skills:
+  - message{m="[S0.1][B4] condition FALSE"} @PIR{r=30}
+
+FLOTEST_S01_C1_Y:
+  Conditions:
+  - varEquals{var=skill.s01_sk;value="a"}
+  Skills:
+  - message{m="[S0.1][C1] condition TRUE"} @PIR{r=30}
+
+FLOTEST_S01_C1_N:
+  Conditions:
+  - varEquals{var=skill.s01_sk;value="a"} false
+  Skills:
+  - message{m="[S0.1][C1] condition FALSE"} @PIR{r=30}
+
+FLOTEST_S01_C2_Y:
+  Conditions:
+  - varEquals{var=skill.s01_sk;value="a"}
+  Skills:
+  - message{m="[S0.1][C2] condition TRUE"} @PIR{r=30}
+
+FLOTEST_S01_C2_N:
+  Conditions:
+  - varEquals{var=skill.s01_sk;value="a"} false
+  Skills:
+  - message{m="[S0.1][C2] condition FALSE"} @PIR{r=30}
+
+FLOTEST_S01_C3A_Y:
+  TargetConditions:
+  - varEquals{var=target.s01_mark;value="yes"}
+  Skills:
+  - message{m="[S0.1][C3A] condition TRUE"}
+
+FLOTEST_S01_C3A_N:
+  TargetConditions:
+  - varEquals{var=target.s01_mark;value="yes"} false
+  Skills:
+  - message{m="[S0.1][C3A] condition FALSE"}
+
+FLOTEST_S01_C3B_Y:
+  TargetConditions:
+  - varEquals{var=target.s01_mark;value="yes"}
+  Skills:
+  - message{m="[S0.1][C3B] condition TRUE"}
+
+FLOTEST_S01_C3B_N:
+  TargetConditions:
+  - varEquals{var=target.s01_mark;value="yes"} false
+  Skills:
+  - message{m="[S0.1][C3B] condition FALSE"}
+
+FLOTEST_S01_C4_Y:
+  Conditions:
+  - varEquals{var=caster.s01_clicks;value=1}
+  Skills:
+  - message{m="[S0.1][C4] condition TRUE"} @PIR{r=30}
+
+FLOTEST_S01_C4_N:
+  Conditions:
+  - varEquals{var=caster.s01_clicks;value=1} false
+  Skills:
+  - message{m="[S0.1][C4] condition FALSE"} @PIR{r=30}
