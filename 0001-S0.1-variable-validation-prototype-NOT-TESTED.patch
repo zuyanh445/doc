@@ -1,0 +1,509 @@
+From e608779809f6b9881f3d2441a6a9bfcf034f3df7 Mon Sep 17 00:00:00 2001
+From: "Claude (AI Worker)" <noreply@anthropic.com>
+Date: Sat, 19 Dec 2026 16:20:59 +0000
+Subject: [PATCH] S0.1: variable validation prototype (NOT TESTED)
+
+Isolated MythicMobs test config for Mordane Slice 0, stage S0.1 only:
+- FLOTEST_S01_Mobs.yml, FLOTEST_S01_Skills.yml (14 Y/N check pairs + control)
+- TEST_PROCEDURE.md (commands, expected output, interpretation)
+- EVIDENCE_REPORT.md (doc evidence, source conflicts, empty results matrix)
+No existing file modified. No server test has been run.
+---
+ validation/slice0/S0.1/EVIDENCE_REPORT.md     | 103 ++++++++
+ validation/slice0/S0.1/TEST_PROCEDURE.md      |  90 +++++++
+ .../MythicMobs/Mobs/FLOTEST_S01_Mobs.yml      |  20 ++
+ .../MythicMobs/Skills/FLOTEST_S01_Skills.yml  | 248 ++++++++++++++++++
+ 4 files changed, 461 insertions(+)
+ create mode 100644 validation/slice0/S0.1/EVIDENCE_REPORT.md
+ create mode 100644 validation/slice0/S0.1/TEST_PROCEDURE.md
+ create mode 100644 validation/slice0/S0.1/plugins/MythicMobs/Mobs/FLOTEST_S01_Mobs.yml
+ create mode 100644 validation/slice0/S0.1/plugins/MythicMobs/Skills/FLOTEST_S01_Skills.yml
+
+diff --git a/validation/slice0/S0.1/EVIDENCE_REPORT.md b/validation/slice0/S0.1/EVIDENCE_REPORT.md
+new file mode 100644
+index 0000000..5736b06
+--- /dev/null
++++ b/validation/slice0/S0.1/EVIDENCE_REPORT.md
+@@ -0,0 +1,103 @@
++# S0.1 - Evidence Report (Variable Validation)
++
++**Trạng thái tổng: NOT TESTED.** Không có mục nào ở mức VERIFIED-IN-GAME. Báo cáo này chứa bằng chứng tài liệu và khung ghi kết quả test.
++
++## 1. Trạng thái repository trước khi sửa
++
++- Nhánh `main`, working tree sạch, khớp `origin/main`, commit `db5f0af`.
++- Hai file đã có: `README.md` và bản `.docx` của design doc. Không bị sửa.
++- Toàn bộ thay đổi nằm trong thư mục mới `validation/slice0/S0.1/`, trên nhánh `slice0/s0.1-variable-validation`.
++
++## 2. Bằng chứng tài liệu
++
++Nguồn là wiki MythicMobs chính thức (`wiki.mythiccraft.io/mythicmobs`), đọc ngày 19/12/2026. "VERIFIED-DOC" ở đây chỉ nghĩa là tài liệu hiện hành mô tả mục đó, không phải đã chạy được.
++
++| Mục | Phân loại | Nguồn (ngày cập nhật trên trang) | Ghi chú |
++|---|---|---|---|
++| `setvariable`: `var/name/key`, `scope`, `type`, `value/val`, `duration`, `save`. Mặc định `type=INTEGER`, `scope=SKILL`, `save=false` | VERIFIED-DOC | `/skills/mechanics/setvariable` (19/08/2026) | `value` có alias `amount` và `a` |
++| Kiểu INTEGER, STRING. Phạm vi SKILL, CASTER, TARGET, WORLD, GLOBAL | VERIFIED-DOC | `/Skills/Variables` (07/12/2026) | Tên biến không được chứa dấu chấm |
++| `variableadd`, `variablesubtract` với `var`, `amount` trên biến số | VERIFIED-DOC | `/Skills/Variables` | Ví dụ trong tài liệu dùng DOUBLE, mục "Number" nói gồm cả INTEGER. Trang riêng của từng mechanic chưa đọc |
++| `variableunset{var=}` | NEEDS VALIDATION | Liệt kê trong `/Skills/Variables`. Tên thuộc tính `var` chỉ thấy trong changelog 4.12 (cũ) | Có test (B4) |
++| `varEquals` (alias của `VariableEquals`): `var`, `value`, `scope` | VERIFIED-DOC | `/skills/conditions/variableequals` (19/08/2026) | Aliases ghi: `variableeq`, `varequals`, `vareq`. Tài liệu không nói hành vi với biến chưa set, khác kiểu, hoặc khác hoa thường: NEEDS VALIDATION (test A5, A7) |
++| Condition action `true` (mặc định) và `false` | VERIFIED-DOC | `/Skills/conditions` | `false`: skill không chạy nếu điều kiện đúng |
++| Các khối `Conditions`, `TargetConditions`, `TriggerConditions` | VERIFIED-DOC | `/Skills/conditions` | |
++| Biến SKILL truyền xuống skill con qua `skill{}` | VERIFIED-DOC | Ví dụ `Strike`/`IgnitionDamage` trên trang `setvariable` | Có test (C1, C2) |
++| Biến TARGET hết hạn theo `duration` (tick) | VERIFIED-DOC cho thuộc tính, NEEDS VALIDATION cho thời điểm hết hạn | Trang `setvariable` | Có test (C3A, C3B) |
++| `~onSpawn`, `~onInteract`, `@Self`, `@Trigger`, `@PIR{r=}` | VERIFIED-DOC | `/Skills/Triggers`, `/Skills/Targeters` | |
++| `delay` | VERIFIED-DOC | Ví dụ `CrushingLeap` trên trang `leap` | Hành vi sau `delay` với `@Trigger` là NEEDS VALIDATION |
++| `message{m=}` | VERIFIED-DOC | Ví dụ trên nhiều trang | |
++| Placeholder biến `<caster.var.x>` trong text | Cú pháp VERIFIED-DOC. **Có dùng được trong Free hay không: NEEDS VALIDATION** | `/Skills/Variables` và trang Premium Features (xem mục 3) | Test P1. Kênh PASS/FAIL chính không dùng placeholder |
++| Giá trị mặc định placeholder `<scope.var.x{default=...}>` | VERIFIED-DOC (bản hiện hành) | `/Skills/Variables` (07/12/2026) | Mirror cũ ghi `<...\|default>`: xem mục 3. Test P2 |
++| Math và placeholder trong thuộc tính mechanic, ví dụ `damage{amount=<var> * 0.5}` | UNSUPPORTED (dấu hiệu Premium) | Trang `damage` ghi "Premium Example". Trang Premium Features liệt kê Math và Placeholders trong "most skills" | Không dùng trong S0.1. Ảnh hưởng thiết kế sau này |
++| Điều kiện inline `?điều_kiện` | NEEDS VALIDATION, thiết kế né dùng | Lịch sử trang Premium Features có mục "Add In-Line target conditions". Một blog nói là tính năng Premium | Không dùng |
++| `variableIsSet`, mob `Variables:`, `/mm test cast` | Tồn tại trong tài liệu, không cần cho thiết kế hiện tại | Variables, Commands | Không test |
++| Lệnh `/mm reload`, `/mm mobs spawn <mob>`, `/mm mobs kill <mob>`, `/mm mobs list`, `/mm version` | VERIFIED-DOC | `/Commands-and-Permissions` (19/08/2026) | |
++| `Type: COW` với `NoAI`, `Silent`, `AlwaysShowName`, `PreventOtherDrops` | VERIFIED-DOC | `/Mobs/Options` | |
++| Tương thích của bản Free mới nhất với Paper 26.3 | NEEDS VALIDATION | Không tìm thấy tuyên bố trong tài liệu đã đọc | Ghi bản chính xác ở mục 5 |
++
++## 3. Xung đột giữa các nguồn
++
++1. **Cú pháp giá trị mặc định của placeholder.** Trang hiện hành (07/12/2026) ghi `{default=...}`. Một mirror cũ trên `git.mythiccraft.io` ghi `|default`. Config dùng cả hai trong test P2 để quan sát, và không dựa vào dạng nào trong thiết kế cho tới khi có kết quả.
++2. **Placeholder trong skill có thuộc Premium không.** Trang Premium Features liệt kê "Math and Placeholders in most skills" là tính năng Premium. Các trang biến và `setvariable` lại dùng placeholder và phép toán trong ví dụ mà không gắn nhãn. Chưa rõ ranh giới. Hệ quả: thiết kế trước đây dùng `<caster.var.flo_count>` trong thông báo là rủi ro chưa được xác minh, và mọi quan sát trong S0.1 đi qua kênh điều kiện thay vì placeholder.
++3. **Phạm vi `variableadd`.** Changelog 4.6 cũ nói chỉ dùng cho kiểu số. Trang hiện hành có ví dụ nối chuỗi. S0.1 chỉ dùng INTEGER nên không bị ảnh hưởng.
++
++## 4. Thiết kế của bài test (tối thiểu)
++
++- Một mob `FLOTEST_S01_Cow` (bò, không AI, không drop), chạy `FLOTEST_S01_Init` khi spawn và `FLOTEST_S01_Run` khi chuột phải.
++- 31 skill trong một file: `Init`, `Run`, `K0` (control) và 14 cặp kiểm tra. Mỗi cặp gồm `_Y` (điều kiện đúng) và `_N` (cùng điều kiện với action `false`).
++- Mechanic: `setvariable`, `variableadd`, `variablesubtract`, `variableunset`, `skill`, `message`, `delay`. Điều kiện: `varEquals`. Targeter: `@Self`, `@Trigger`, `@PIR`. Trigger: `~onSpawn`, `~onInteract`. Không có damage, summon, signal, particle hay Skript.
++- File skill được sinh từ một bảng nhỏ để các cặp Y/N không lệch nhau. Script sinh nằm ngoài repo, bản YAML sinh ra là thứ được commit.
++- Kiểm tra tĩnh đã chạy (không phải test trên server): PyYAML đọc được cả hai file, không trùng ID, mọi `skill{s=...}` đều trỏ tới skill tồn tại, mọi check có đủ cặp Y/N, các skill `_N` đều có action `false` và các skill `_Y` thì không. **Việc YAML hợp lệ không chứng minh MythicMobs nạp được hay chạy đúng.**
++
++## 4b. Ma trận test
++
++Cột Command và Config áp dụng cho mọi dòng: Config là `FLOTEST_S01_Skills.yml` + `FLOTEST_S01_Mobs.yml`, Command là chuỗi ở `TEST_PROCEDURE.md` mục 2 và 3.
++
++| ID | Kiểm tra | Skill | Expected | Actual | Log | Status | Giới hạn |
++|---|---|---|---|---|---|---|---|
++| K0 | `skill{}` + `message{}` hoạt động | `K0` | Dòng control in ra | - | - | NOT TESTED | |
++| A1 | INTEGER khởi tạo, `varEquals value=0` | `A1_Y/N` | TRUE | - | - | NOT TESTED | |
++| A2 | INTEGER khác giá trị | `A2_Y/N` | FALSE | - | - | NOT TESTED | |
++| A3 | STRING khởi tạo, `value="no"` | `A3_Y/N` | TRUE | - | - | NOT TESTED | |
++| A5 | STRING hoa/thường | `A5_Y/N` | FALSE (ghi nhận) | - | - | NOT TESTED | Kết quả TRUE vẫn hợp lệ, chỉ cần ghi lại |
++| A7 | Biến chưa set so với 0 | `A7_Y/N` | FALSE (ghi nhận) | - | - | NOT TESTED | Có thể ra lỗi console thay vì FALSE |
++| B1 | `variableadd` rồi kiểm tra cùng tick | `B1_Y/N` | TRUE | - | - | NOT TESTED | |
++| B2 | `variablesubtract` cùng tick | `B2_Y/N` | TRUE | - | - | NOT TESTED | |
++| B3 | Giá trị còn sau 20 tick | `B3_Y/N` | TRUE | - | - | NOT TESTED | |
++| B4 | `variableunset` | `B4_Y/N` | FALSE | - | - | NOT TESTED | |
++| C1 | Biến SKILL thấy được ở skill con | `C1_Y/N` | TRUE | - | - | NOT TESTED | |
++| C2 | Biến SKILL không rò sang lần click sau | `C2_Y/N` | FALSE | - | - | NOT TESTED | |
++| C3A | Biến TARGET có hiệu lực ngay | `C3A_Y/N` | TRUE | - | - | NOT TESTED | |
++| C3B | Biến TARGET hết hạn sau `duration=100` | `C3B_Y/N` | FALSE | - | - | NOT TESTED | Phải chờ 9 giây giữa hai click |
++| C4 | Tách biến CASTER theo mob | `C4_Y/N` | Bò A click 1: TRUE. Bò A click 2: FALSE. Bò B click 1: TRUE | - | - | NOT TESTED | Cần hai bò |
++| P1 | Placeholder biến trong message | `Run` | `int=0 str=no clicks=0` | - | - | NOT TESTED | Thông tin, không ảnh hưởng PASS/FAIL |
++| P2 | Mặc định placeholder cho biến chưa set | `Run` | `MISSING` cho dạng hợp lệ | - | - | NOT TESTED | Thông tin |
++
++## 5. Môi trường thực tế (điền khi test)
++
++| Mục | Giá trị |
++|---|---|
++| `/version` | |
++| `/version MythicMobs` | |
++| `/mm version` | |
++| Free hay Premium | |
++| Người test và ngày | |
++
++## 6. Phân loại tổng hợp sau S0.1
++
++| Phân loại | Mục |
++|---|---|
++| VERIFIED-IN-GAME | Không có |
++| VERIFIED-DOC | `setvariable` (thuộc tính), kiểu INTEGER/STRING, các phạm vi, `variableadd/subtract`, `varEquals` (thuộc tính), action `true/false`, các khối điều kiện, truyền biến SKILL xuống skill con, các trigger và targeter đã dùng, các lệnh `/mm` đã dùng |
++| NEEDS VALIDATION | `variableunset`, hành vi `varEquals` với biến chưa set/hoa thường/khác kiểu, hết hạn `duration`, placeholder biến trong Free, mặc định placeholder, hành vi `delay` với `@Trigger`, tương thích Paper 26.3 |
++| UNSUPPORTED | Math và placeholder trong thuộc tính mechanic (dấu hiệu Premium). Không dùng |
++
++## 7. Điều S0.1 làm thay đổi trong design doc trước đây
++
++- Design doc gắn VERIFIED-DOC cho nhóm `setvariable`/`varEquals` và đã ghi `varEquals` so sánh INTEGER bằng 0 là NEEDS VALIDATION. Nay mở rộng: hành vi với biến chưa set (A7) và hoa/thường (A5) cũng là NEEDS VALIDATION. Nhãn VERIFIED-DOC chỉ áp dụng cho tên và thuộc tính.
++- Design doc dùng placeholder trong `sendactionmessage` (`<caster.var.flo_count>`): rủi ro mới, chờ P1.
++- Design doc dùng `varEquals{...} false` làm phủ định: tài liệu xác nhận action `false`, chờ test các cặp Y/N.
++
++## 8. Không nằm trong S0.1
++
++Summon, `@Ring`, `@Parent`, signal, health trigger, lifecycle, reload (S0.2 đến S0.6), Verdict, phase, hạ tầng dùng chung.
+diff --git a/validation/slice0/S0.1/TEST_PROCEDURE.md b/validation/slice0/S0.1/TEST_PROCEDURE.md
+new file mode 100644
+index 0000000..1113ea6
+--- /dev/null
++++ b/validation/slice0/S0.1/TEST_PROCEDURE.md
+@@ -0,0 +1,90 @@
++# S0.1 - Quy trình test (Variable Validation)
++
++**Trạng thái: CHƯA CHẠY. Chưa có kết quả thực tế nào.** Mọi giá trị "Expected" dưới đây là kỳ vọng, không phải kết quả.
++
++## 0. Điều kiện
++
++- Server test riêng, không phải production. Có quyền `mythicmobs.admin` (hoặc OP).
++- Chỉ có MythicMobs Free. Không có file `FLOTEST_*` nào khác trong thư mục MythicMobs.
++- Ghi lại (bắt buộc, điền vào `EVIDENCE_REPORT.md` mục 5):
++  - `/version` (Paper và build Minecraft)
++  - `/version MythicMobs` và `/mm version`
++
++## 1. Cài đặt
++
++Sao chép đúng hai file, giữ nguyên tên:
++
++| Từ repo | Đến server |
++|---|---|
++| `plugins/MythicMobs/Mobs/FLOTEST_S01_Mobs.yml` | `plugins/MythicMobs/Mobs/FLOTEST_S01_Mobs.yml` |
++| `plugins/MythicMobs/Skills/FLOTEST_S01_Skills.yml` | `plugins/MythicMobs/Skills/FLOTEST_S01_Skills.yml` |
++
++## 2. Lệnh
++
++| Mục đích | Lệnh |
++|---|---|
++| Nạp cấu hình | `/mm reload` |
++| Kiểm tra mob đã nạp | `/mm mobs list` (phải có `FLOTEST_S01_Cow`) |
++| Spawn | `/mm mobs spawn FLOTEST_S01_Cow` (chạy hai lần, ở hai vị trí cách nhau, gọi là bò A và bò B) |
++| Dọn | `/mm mobs kill FLOTEST_S01_Cow` |
++
++## 3. Các bước
++
++**Bước 0.** Chạy `/mm reload`. Sao chép nguyên văn console. Kỳ vọng: không có ERROR/WARN nhắc tới `FLOTEST_`. Nếu có lỗi cú pháp, dừng lại và ghi log, không sửa cấu hình để "cho qua".
++
++**Bước 1.** Spawn bò A và bò B. Kỳ vọng: mỗi lần một dòng `[S0.1][INIT] spawned and variables initialised`.
++
++**Bước 2.** Chuột phải bò A (click 1). Kỳ vọng theo thứ tự in ra:
++
++| Dòng chat | Kỳ vọng | Ghi chú |
++|---|---|---|
++| `[S0.1][K0] control line (no condition) printed` | Có | Không có dòng này thì `skill{}` hoặc `message{}` hỏng, mọi kết quả sau vô nghĩa |
++| `[S0.1][P1] int=0 str=no clicks=0` | Thông tin | Nếu in nguyên `<caster.var...>` hoặc rỗng: placeholder trong message không chạy trên bản này |
++| `[S0.1][P2] never-set default new=MISSING legacy=MISSING` | Thông tin | Ghi lại cú pháp nào hoạt động |
++| `[C2]` | **FALSE** | Biến phạm vi SKILL không sống sang lần click sau |
++| `[C1]` | **TRUE** | Biến SKILL thấy được trong skill con cùng cây |
++| `[C4]` | **TRUE** | Click đầu tiên của bò A: clicks bằng 1 |
++| `[A1]` | **TRUE** | INTEGER khởi tạo 0 bằng `varEquals value=0` |
++| `[A2]` | **FALSE** | INTEGER khác 1 |
++| `[A3]` | **TRUE** | STRING `no` bằng `value="no"` |
++| `[A5]` | **FALSE** (ghi nhận) | So khớp phân biệt hoa thường. Nếu TRUE: không phân biệt hoa thường |
++| `[A7]` | **FALSE** (ghi nhận) | Biến chưa từng set so với 0. Điểm rất quan trọng cho framework |
++| `[B1]` | **TRUE** | `variableadd` rồi kiểm tra ngay trong cùng tick: thứ tự thực thi |
++| `[B2]` | **TRUE** | `variablesubtract` đưa về 0 |
++| `[B4]` | **FALSE** | Sau `variableunset` thì biến không còn bằng 9 |
++| `[C3A]` | **TRUE** | Biến phạm vi TARGET trên người chơi, ngay sau khi set |
++| `[B3]` (sau khoảng 1 giây) | **TRUE** | Giá trị còn nguyên sau 20 tick |
++| `[C3B]` (sau khoảng 7 giây) | **FALSE** | Biến TARGET đã hết hạn sau `duration=100` tick |
++| `run finished` | Có | |
++
++Mỗi mục `[Xn]` phải in đúng **một** trong hai dòng `condition TRUE` hoặc `condition FALSE`. Không có dòng nào, hoặc có cả hai, là bất thường: ghi vào log và báo cáo, đừng đoán nguyên nhân.
++
++**Bước 3.** Chờ ít nhất 9 giây (để `C3B` của click trước kết thúc), chuột phải bò A lần hai. Kỳ vọng: giống bước 2, **trừ `[C4]` là FALSE** (clicks bằng 2).
++
++**Bước 4.** Chờ 9 giây, chuột phải bò B. Kỳ vọng: giống bước 2, `[C4]` là **TRUE**. Đây là bằng chứng biến phạm vi CASTER tách riêng theo từng mob.
++
++**Bước 5.** Thu log: toàn bộ đoạn console từ `/mm reload` đến hết bước 4, kèm mọi WARN/ERROR. File gốc: `logs/latest.log`.
++
++**Bước 6.** Dọn: `/mm mobs kill FLOTEST_S01_Cow`, xóa hai file, `/mm reload`.
++
++## 4. Cách đọc kết quả
++
++| Kết quả | Hệ quả cho Mordane |
++|---|---|
++| K0 không in | Dừng. Vấn đề nằm ngoài biến: sửa trước khi đánh giá gì khác |
++| Cặp (Y,N) không in gì hoặc in cả hai | Cú pháp hoặc hành động điều kiện `false` không hoạt động như tài liệu. Chưa được dùng `false` trong framework |
++| A7 in FALSE | Điều kiện trên biến chưa khởi tạo an toàn (không báo đúng) |
++| A7 in TRUE hoặc có lỗi console | Cần `variableIsSet` hoặc luôn khởi tạo biến trước khi dùng |
++| B1 FALSE | Có độ trễ giữa `variableadd` và điều kiện trong cùng cây skill: thiết kế "đặt khóa trước rồi kiểm tra" phải đổi |
++| C2 TRUE | Biến SKILL rò rỉ giữa các lần chạy: không được dùng cho trạng thái tạm |
++| C3B TRUE | `duration` của biến TARGET không hết hạn đúng: marker kết án không tự dọn |
++| C4 TRUE ở click 2 | Biến CASTER không tách theo mob |
++| P1/P2 in nguyên placeholder | Placeholder trong text không dùng được: chỉ dùng kênh điều kiện cho mọi quan sát |
++
++## 5. Giới hạn đã biết của bài test
++
++- Chỉ bao phủ biến trong một server chạy liên tục. Reload và restart thuộc S0.6, despawn và chunk unload thuộc S0.5.
++- Bò A và B ở trong cùng một thế giới. Phạm vi WORLD và GLOBAL không được dùng bởi thiết kế hiện tại nên không được test.
++- `variableIsSet`, mob `Variables:` và `/mm test cast` có trong tài liệu nhưng không cần cho thiết kế hiện tại nên không được test.
++- Kiểm tra `delay` sau khi `@Trigger` đã chờ 140 tick chỉ ngầm được kiểm tra qua C3B. Nếu C3B không in thì ghi là bất thường chứ không kết luận.
++- Người chơi phải đứng trong 30 block để thấy tin nhắn.
+diff --git a/validation/slice0/S0.1/plugins/MythicMobs/Mobs/FLOTEST_S01_Mobs.yml b/validation/slice0/S0.1/plugins/MythicMobs/Mobs/FLOTEST_S01_Mobs.yml
+new file mode 100644
+index 0000000..cc2f3e6
+--- /dev/null
++++ b/validation/slice0/S0.1/plugins/MythicMobs/Mobs/FLOTEST_S01_Mobs.yml
+@@ -0,0 +1,20 @@
++# ====================================================================
++# FLOTEST S0.1 - test mob (ISOLATED TEST CONFIG, NOT PRODUCTION)
++# Install to: plugins/MythicMobs/Mobs/FLOTEST_S01_Mobs.yml
++# Status: NOT TESTED on a server.
++# A harmless cow: no AI, silent, no drops. Right-click runs the checks.
++# Spawn two of them to test caster-scope isolation (check C4).
++# ====================================================================
++
++FLOTEST_S01_Cow:
++  Type: COW
++  Display: '&e[S0.1] Variable Test Cow'
++  Health: 20
++  Options:
++    NoAI: true
++    Silent: true
++    AlwaysShowName: true
++    PreventOtherDrops: true
++  Skills:
++  - skill{s=FLOTEST_S01_Init} @Self ~onSpawn
++  - skill{s=FLOTEST_S01_Run} @Trigger ~onInteract
+diff --git a/validation/slice0/S0.1/plugins/MythicMobs/Skills/FLOTEST_S01_Skills.yml b/validation/slice0/S0.1/plugins/MythicMobs/Skills/FLOTEST_S01_Skills.yml
+new file mode 100644
+index 0000000..60825a9
+--- /dev/null
++++ b/validation/slice0/S0.1/plugins/MythicMobs/Skills/FLOTEST_S01_Skills.yml
+@@ -0,0 +1,248 @@
++# ====================================================================
++# FLOTEST S0.1 - Variable validation (ISOLATED TEST CONFIG, NOT PRODUCTION)
++# Install to: plugins/MythicMobs/Skills/FLOTEST_S01_Skills.yml
++# Status: NOT TESTED on a server. Every behaviour below is an expectation,
++# not a result. See TEST_PROCEDURE.md and EVIDENCE_REPORT.md.
++# Pair convention: each check has _Y (condition holds) and _N (condition does
++# NOT hold, via condition action 'false'). Exactly one of the two must print.
++# No placeholders and no math are used inside any check message, so the PASS/FAIL
++# channel does not depend on placeholder support in the Free version.
++# ====================================================================
++
++FLOTEST_S01_Init:
++  Skills:
++  - setvariable{var=caster.s01_int;type=INTEGER;value=0} @Self
++  - setvariable{var=caster.s01_str;type=STRING;value="no"} @Self
++  - setvariable{var=caster.s01_clicks;type=INTEGER;value=0} @Self
++  - message{m="[S0.1][INIT] spawned and variables initialised"} @PIR{r=30}
++
++# Triggered by right-click (~onInteract). Target = the clicking player.
++# Wait at least 9 seconds between clicks on the same cow (see TEST_PROCEDURE.md, C3).
++FLOTEST_S01_Run:
++  Skills:
++  - message{m="[S0.1] ---------- click ----------"} @PIR{r=30}
++  # K0 control: proves skill{} + message{} work at all (no condition involved)
++  - skill{s=FLOTEST_S01_K0} @Self
++  # P1/P2 informational placeholder read-back (NEEDS VALIDATION, may print raw text)
++  - message{m="[S0.1][P1] int=<caster.var.s01_int> str=<caster.var.s01_str> clicks=<caster.var.s01_clicks>"} @PIR{r=30}
++  - message{m="[S0.1][P2] never-set default new=<caster.var.s01_never{default=MISSING}> legacy=<caster.var.s01_never|MISSING>"} @PIR{r=30}
++  # C2: skill-scope variable must NOT survive from the previous click (expected FALSE)
++  - skill{s=FLOTEST_S01_C2_Y} @Self
++  - skill{s=FLOTEST_S01_C2_N} @Self
++  # C1: set skill-scope variable, then read it in a child skill of the same tree (expected TRUE)
++  - setvariable{var=skill.s01_sk;type=STRING;value="a"} @Self
++  - skill{s=FLOTEST_S01_C1_Y} @Self
++  - skill{s=FLOTEST_S01_C1_N} @Self
++  # C4: per-mob caster isolation (see procedure for which click expects TRUE)
++  - variableadd{var=caster.s01_clicks;amount=1} @Self
++  - skill{s=FLOTEST_S01_C4_Y} @Self
++  - skill{s=FLOTEST_S01_C4_N} @Self
++  # A group: initial state, read-only
++  - skill{s=FLOTEST_S01_A1_Y} @Self
++  - skill{s=FLOTEST_S01_A1_N} @Self
++  - skill{s=FLOTEST_S01_A2_Y} @Self
++  - skill{s=FLOTEST_S01_A2_N} @Self
++  - skill{s=FLOTEST_S01_A3_Y} @Self
++  - skill{s=FLOTEST_S01_A3_N} @Self
++  - skill{s=FLOTEST_S01_A5_Y} @Self
++  - skill{s=FLOTEST_S01_A5_N} @Self
++  - skill{s=FLOTEST_S01_A7_Y} @Self
++  - skill{s=FLOTEST_S01_A7_N} @Self
++  # B1: add then check in the SAME tick (execution-order test, expected TRUE)
++  - variableadd{var=caster.s01_int;amount=1} @Self
++  - skill{s=FLOTEST_S01_B1_Y} @Self
++  - skill{s=FLOTEST_S01_B1_N} @Self
++  # B2: subtract then check in the same tick (expected TRUE, back to 0)
++  - variablesubtract{var=caster.s01_int;amount=1} @Self
++  - skill{s=FLOTEST_S01_B2_Y} @Self
++  - skill{s=FLOTEST_S01_B2_N} @Self
++  # B4: set, unset, then check (expected FALSE after unset)
++  - setvariable{var=caster.s01_tmp;type=INTEGER;value=9} @Self
++  - variableunset{var=caster.s01_tmp} @Self
++  - skill{s=FLOTEST_S01_B4_Y} @Self
++  - skill{s=FLOTEST_S01_B4_N} @Self
++  # C3A: target-scope variable with duration=100 ticks, checked immediately (expected TRUE)
++  - setvariable{var=target.s01_mark;type=STRING;value="yes";duration=100} @Trigger
++  - skill{s=FLOTEST_S01_C3A_Y} @Trigger
++  - skill{s=FLOTEST_S01_C3A_N} @Trigger
++  # B3: value must still be there after 20 ticks (same-mob persistence across ticks)
++  - delay 20
++  - skill{s=FLOTEST_S01_B3_Y} @Self
++  - skill{s=FLOTEST_S01_B3_N} @Self
++  # C3B: 120 ticks later the target-scope variable must have expired (expected FALSE)
++  - delay 120
++  - skill{s=FLOTEST_S01_C3B_Y} @Trigger
++  - skill{s=FLOTEST_S01_C3B_N} @Trigger
++  - message{m="[S0.1] ---------- run finished ----------"} @PIR{r=30}
++
++FLOTEST_S01_K0:
++  Skills:
++  - message{m="[S0.1][K0] control line (no condition) printed"} @PIR{r=30}
++
++FLOTEST_S01_A1_Y:
++  Conditions:
++  - varEquals{var=caster.s01_int;value=0}
++  Skills:
++  - message{m="[S0.1][A1] condition TRUE"} @PIR{r=30}
++
++FLOTEST_S01_A1_N:
++  Conditions:
++  - varEquals{var=caster.s01_int;value=0} false
++  Skills:
++  - message{m="[S0.1][A1] condition FALSE"} @PIR{r=30}
++
++FLOTEST_S01_A2_Y:
++  Conditions:
++  - varEquals{var=caster.s01_int;value=1}
++  Skills:
++  - message{m="[S0.1][A2] condition TRUE"} @PIR{r=30}
++
++FLOTEST_S01_A2_N:
++  Conditions:
++  - varEquals{var=caster.s01_int;value=1} false
++  Skills:
++  - message{m="[S0.1][A2] condition FALSE"} @PIR{r=30}
++
++FLOTEST_S01_A3_Y:
++  Conditions:
++  - varEquals{var=caster.s01_str;value="no"}
++  Skills:
++  - message{m="[S0.1][A3] condition TRUE"} @PIR{r=30}
++
++FLOTEST_S01_A3_N:
++  Conditions:
++  - varEquals{var=caster.s01_str;value="no"} false
++  Skills:
++  - message{m="[S0.1][A3] condition FALSE"} @PIR{r=30}
++
++FLOTEST_S01_A5_Y:
++  Conditions:
++  - varEquals{var=caster.s01_str;value="NO"}
++  Skills:
++  - message{m="[S0.1][A5] condition TRUE"} @PIR{r=30}
++
++FLOTEST_S01_A5_N:
++  Conditions:
++  - varEquals{var=caster.s01_str;value="NO"} false
++  Skills:
++  - message{m="[S0.1][A5] condition FALSE"} @PIR{r=30}
++
++FLOTEST_S01_A7_Y:
++  Conditions:
++  - varEquals{var=caster.s01_never;value=0}
++  Skills:
++  - message{m="[S0.1][A7] condition TRUE"} @PIR{r=30}
++
++FLOTEST_S01_A7_N:
++  Conditions:
++  - varEquals{var=caster.s01_never;value=0} false
++  Skills:
++  - message{m="[S0.1][A7] condition FALSE"} @PIR{r=30}
++
++FLOTEST_S01_B1_Y:
++  Conditions:
++  - varEquals{var=caster.s01_int;value=1}
++  Skills:
++  - message{m="[S0.1][B1] condition TRUE"} @PIR{r=30}
++
++FLOTEST_S01_B1_N:
++  Conditions:
++  - varEquals{var=caster.s01_int;value=1} false
++  Skills:
++  - message{m="[S0.1][B1] condition FALSE"} @PIR{r=30}
++
++FLOTEST_S01_B2_Y:
++  Conditions:
++  - varEquals{var=caster.s01_int;value=0}
++  Skills:
++  - message{m="[S0.1][B2] condition TRUE"} @PIR{r=30}
++
++FLOTEST_S01_B2_N:
++  Conditions:
++  - varEquals{var=caster.s01_int;value=0} false
++  Skills:
++  - message{m="[S0.1][B2] condition FALSE"} @PIR{r=30}
++
++FLOTEST_S01_B3_Y:
++  Conditions:
++  - varEquals{var=caster.s01_int;value=0}
++  Skills:
++  - message{m="[S0.1][B3] condition TRUE"} @PIR{r=30}
++
++FLOTEST_S01_B3_N:
++  Conditions:
++  - varEquals{var=caster.s01_int;value=0} false
++  Skills:
++  - message{m="[S0.1][B3] condition FALSE"} @PIR{r=30}
++
++FLOTEST_S01_B4_Y:
++  Conditions:
++  - varEquals{var=caster.s01_tmp;value=9}
++  Skills:
++  - message{m="[S0.1][B4] condition TRUE"} @PIR{r=30}
++
++FLOTEST_S01_B4_N:
++  Conditions:
++  - varEquals{var=caster.s01_tmp;value=9} false
++  Skills:
++  - message{m="[S0.1][B4] condition FALSE"} @PIR{r=30}
++
++FLOTEST_S01_C1_Y:
++  Conditions:
++  - varEquals{var=skill.s01_sk;value="a"}
++  Skills:
++  - message{m="[S0.1][C1] condition TRUE"} @PIR{r=30}
++
++FLOTEST_S01_C1_N:
++  Conditions:
++  - varEquals{var=skill.s01_sk;value="a"} false
++  Skills:
++  - message{m="[S0.1][C1] condition FALSE"} @PIR{r=30}
++
++FLOTEST_S01_C2_Y:
++  Conditions:
++  - varEquals{var=skill.s01_sk;value="a"}
++  Skills:
++  - message{m="[S0.1][C2] condition TRUE"} @PIR{r=30}
++
++FLOTEST_S01_C2_N:
++  Conditions:
++  - varEquals{var=skill.s01_sk;value="a"} false
++  Skills:
++  - message{m="[S0.1][C2] condition FALSE"} @PIR{r=30}
++
++FLOTEST_S01_C3A_Y:
++  TargetConditions:
++  - varEquals{var=target.s01_mark;value="yes"}
++  Skills:
++  - message{m="[S0.1][C3A] condition TRUE"}
++
++FLOTEST_S01_C3A_N:
++  TargetConditions:
++  - varEquals{var=target.s01_mark;value="yes"} false
++  Skills:
++  - message{m="[S0.1][C3A] condition FALSE"}
++
++FLOTEST_S01_C3B_Y:
++  TargetConditions:
++  - varEquals{var=target.s01_mark;value="yes"}
++  Skills:
++  - message{m="[S0.1][C3B] condition TRUE"}
++
++FLOTEST_S01_C3B_N:
++  TargetConditions:
++  - varEquals{var=target.s01_mark;value="yes"} false
++  Skills:
++  - message{m="[S0.1][C3B] condition FALSE"}
++
++FLOTEST_S01_C4_Y:
++  Conditions:
++  - varEquals{var=caster.s01_clicks;value=1}
++  Skills:
++  - message{m="[S0.1][C4] condition TRUE"} @PIR{r=30}
++
++FLOTEST_S01_C4_N:
++  Conditions:
++  - varEquals{var=caster.s01_clicks;value=1} false
++  Skills:
++  - message{m="[S0.1][C4] condition FALSE"} @PIR{r=30}
+-- 
+2.43.0
+
